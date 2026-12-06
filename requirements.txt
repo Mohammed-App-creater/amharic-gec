@@ -1,0 +1,19 @@
+# phase 1-2: data + noise
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+datasets>=2.19
+tqdm>=4.66
+pytest>=8.0
+# phase 3+ (training, eval, app) — install on Kaggle/Colab
+# transformers>=4.44
+# sentencepiece
+# tokenizers>=0.19
+# accelerate
+# evaluate
+# sacrebleu
+# wandb
+# symspellpy
+# fastapi
+# uvicorn
+# gradio

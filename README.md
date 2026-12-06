@@ -1,0 +1,98 @@
+# Amharic Grammar Error Correction & Fidel Spell Checker — NLP Group 09
+
+Noisy Amharic in → corrected Amharic out. We build clean text from news and
+Wikipedia, corrupt it with a rule-based noise generator, and fine-tune mT5 to
+undo the damage.
+
+## Status
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Scraping + HF corpora + cleaning | ✅ code done, run it on your machine |
+| 2 | Noise generator + pair building | ✅ code done and tested |
+| 2 | BPE tokenizer + comparison with mT5 | ⏳ next |
+| 3 | SymSpell baseline, mT5 fine-tuning | ⏳ |
+| 4 | Evaluation (GLEU, F0.5, CER, chrF++) + error analysis | ⏳ |
+| 5 | FastAPI + Gradio on HF Spaces | ⏳ |
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m pytest -q                                   # should print 12 passed
+```
+
+## Run Phase 1–2
+
+```bash
+# 1. collect raw text (each command is resumable; Ctrl+C is safe)
+python scripts/scrape_news.py --site bbc --max-pages 3000
+python scripts/scrape_news.py --site voa --max-pages 3000
+python scripts/load_hf_corpora.py
+
+# 2. clean -> data/clean/corpus.txt (+ stats.json, raw_vs_clean.md for the demo)
+python scripts/build_corpus.py
+
+# 3. make noisy/clean pairs -> data/pairs/{train,val,test}.jsonl
+python scripts/make_pairs.py --copies 2 --seed 42
+```
+
+If a scraper saves 0 articles, the site layout changed: open an article,
+inspect it in the browser, and update `article_pattern` / `content_selector`
+in `SITES` inside `scripts/scrape_news.py`.
+
+## Project layout
+
+```
+src/amgec/
+  fidel.py        Fidel tables: rows/orders, homophones, keyboard neighbours
+  normalize.py    cleaning, sentence splitting, filtering, dedup
+  noise.py        synthetic error generator (10 error types)
+scripts/
+  scrape_news.py      BBC Amharic + VOA Amharic crawler
+  load_hf_corpora.py  Amharic Wikipedia + MasakhaNEWS from Hugging Face
+  build_corpus.py     raw -> clean sentence corpus
+  make_pairs.py       clean corpus -> train/val/test pairs
+tests/            unit tests + sample raw data
+data/             raw/ clean/ pairs/ (not committed to git)
+```
+
+## Key design decisions
+
+1. **Targets keep standard spelling.** Cleaning removes only real noise
+   (URLs, emoji, Latin text, broken punctuation such as `::` → `።`, letter
+   floods such as `በጣምምም` → `በጣም`). It does **not** merge homophones, because
+   fixing homophone misuse is part of the task. `fidel.collapse_homophones()`
+   (ሐ→ሀ, ሠ→ሰ, ዐ→አ, ፀ→ጸ) exists only for lookups and detection.
+2. **Split before noising.** Test sentences never appear in training, in any
+   noisy form.
+3. **Every pair records its error types** (`"ops"`), so we can report accuracy
+   per error type.
+4. **15% of sentences stay clean** so the model learns to leave correct text
+   alone.
+
+## Error types in the noise generator
+
+| Type | Example (clean → noisy) | Default weight |
+|---|---|---|
+| homophone | ተካሄደ → ተካሔደ, አስተያየት → ኣስተያየት | 0.25 |
+| vowel | ላይ → ላየ, በ → ብ | 0.18 |
+| keyboard | ሰጥተዋል → ሰፍተዋል | 0.10 |
+| delete | ለህዝቡ → ለህዝ | 0.08 |
+| duplicate | ምክር → ምክርር | 0.05 |
+| transpose | ነዋሪዎች → ነሪዋዎች | 0.05 |
+| split | ትምህርት → ትምህ ርት | 0.07 |
+| merge | አስፈላጊ ነው → አስፈላጊነው | 0.07 |
+| punct | ። dropped / `::` / `.`; ፣ dropped | 0.07 |
+| morph | drop object -ን; -ዎች↔-ኦች, -ው↔-ዋ, -ቱ↔-ቷ | 0.08 |
+
+Change the weights in `NoiseConfig` (or pass your own dict). `morph` is a
+simple, rule-based start at grammar errors. Improving it with real
+agreement errors is a good task for the group's strongest Amharic speaker.
+
+## Notes for training (Phase 3)
+
+- Start with `google/mt5-small`; move to `mt5-base` if the GPU allows.
+- **Don't use fp16 with mT5.** It often gives NaN loss. Use fp32 with Adafactor.
+- Inputs are sentence-level; cap at about 128 tokens.
