@@ -6,10 +6,14 @@ lxml>=5.0
 datasets>=2.19
 tqdm>=4.66
 pytest>=8.0
+# phase 2: tokenizer comparison + charts
+tokenizers>=0.19
+transformers>=4.44
+sentencepiece
+protobuf
+matplotlib
+pandas
 # phase 3+ (training, eval, app) — install on Kaggle/Colab
-# transformers>=4.44
-# sentencepiece
-# tokenizers>=0.19
 # accelerate
 # evaluate
 # sacrebleu

@@ -8,9 +8,9 @@ undo the damage.
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Scraping + HF corpora + cleaning | ✅ code done, run it on your machine |
+| 1 | Scraping + HF corpora + cleaning | ✅ done: 455k clean sentences |
 | 2 | Noise generator + pair building | ✅ code done and tested |
-| 2 | BPE tokenizer + comparison with mT5 | ⏳ next |
+| 2 | BPE tokenizer + comparison with mT5 | ✅ code done (`notebooks/02_…`) |
 | 3 | SymSpell baseline, mT5 fine-tuning | ⏳ |
 | 4 | Evaluation (GLEU, F0.5, CER, chrF++) + error analysis | ⏳ |
 | 5 | FastAPI + Gradio on HF Spaces | ⏳ |
@@ -37,6 +37,9 @@ python scripts/build_corpus.py
 
 # 3. make noisy/clean pairs -> data/pairs/{train,val,test}.jsonl
 python scripts/make_pairs.py --copies 2 --seed 42
+
+# 4. train our BPE tokenizer and compare with mT5
+python scripts/train_tokenizer.py --vocab-size 16000
 ```
 
 Each site can run in its own terminal at the same time. BBC, VOA and Fana use
@@ -59,6 +62,10 @@ scripts/
   load_hf_corpora.py  Amharic Wikipedia, MasakhaNEWS, XL-Sum from Hugging Face
   build_corpus.py     raw -> clean sentence corpus
   make_pairs.py       clean corpus -> train/val/test pairs
+  train_tokenizer.py  Amharic BPE tokenizer + comparison with mT5
+notebooks/
+  01_data_collection_and_cleaning.ipynb
+  02_noise_pairs_and_tokenizer.ipynb
 tests/            unit tests + sample raw data
 data/             raw/ clean/ pairs/ (not committed to git)
 ```
