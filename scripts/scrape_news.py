@@ -28,6 +28,12 @@ from urllib.robotparser import RobotFileParser
 import requests
 from bs4 import BeautifulSoup
 
+try:  # use the operating system's certificate store; it can complete
+    import truststore  # incomplete certificate chains (e.g. www.ena.et)
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
 SITES = {
     "bbc": {
         "start": ["https://www.bbc.com/amharic"],
@@ -139,6 +145,9 @@ def crawl(site: str, max_pages: int, delay: float, out_dir: Path) -> None:
 def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
                 allow, is_article, max_pages, delay, out_path):
     saved = 0
+    why = {"robots_blocked": 0, "http_error": 0, "not_html": 0,
+           "network_error": 0, "too_little_amharic": 0}
+    http_codes: dict[int, int] = {}
     with out_path.open("a", encoding="utf-8") as out:
         while queue and len(visited) < max_pages:
             url = queue.popleft()
@@ -148,15 +157,34 @@ def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
             if len(visited) % 10 == 0:
                 print(f"[{site}] visited {len(visited)} pages, saved {saved} new articles "
                       f"(total in file: {len(seen_articles)})", flush=True)
+            first_page = len(visited) == 1
             if robots and not robots.can_fetch(HEADERS["User-Agent"], url):
+                why["robots_blocked"] += 1
+                if first_page:
+                    print(f"[{site}] robots.txt does not allow crawling {url}")
                 continue
             try:
                 r = session.get(url, timeout=20)
-                if r.status_code != 200 or "text/html" not in r.headers.get("content-type", ""):
-                    continue
             except requests.RequestException as e:
-                print(f"[skip] {url}: {e}")
+                why["network_error"] += 1
+                print(f"[skip] {url}: {type(e).__name__}: {str(e)[:200]}")
                 continue
+            ctype = r.headers.get("content-type", "")
+            if r.status_code != 200:
+                why["http_error"] += 1
+                http_codes[r.status_code] = http_codes.get(r.status_code, 0) + 1
+                if first_page or why["http_error"] <= 3:
+                    print(f"[{site}] HTTP {r.status_code} for {url} (final url: {r.url})")
+                continue
+            if "text/html" not in ctype:
+                why["not_html"] += 1
+                if first_page:
+                    print(f"[{site}] not HTML ({ctype}) for {url}")
+                continue
+            if first_page:
+                n_links = r.text.count("<a ")
+                print(f"[{site}] first page OK: {len(r.text):,} chars, {n_links} links, "
+                      f"final url {r.url}")
 
             if "charset" not in r.headers.get("content-type", "").lower():
                 r.encoding = "utf-8"  # Amharic sites are UTF-8; default latin-1 garbles Fidel
@@ -166,6 +194,7 @@ def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
                 if is_article is None and (len(text) < AUTO_MIN_CHARS
                                            or _ethiopic_share(text) < AUTO_MIN_ETHIOPIC):
                     text = ""
+                    why["too_little_amharic"] += 1
                 if text:
                     out.write(json.dumps({"source": site, "url": url,
                                           "title": title, "text": text},
@@ -175,7 +204,7 @@ def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
                     saved += 1
 
             for a in BeautifulSoup(html, "lxml").find_all("a", href=True):
-                link, _ = urldefrag(urljoin(url, a["href"]))
+                link, _ = urldefrag(urljoin(r.url, a["href"]))
                 link = link.split("?")[0].rstrip("/") if not link.endswith(".html") else link.split("?")[0]
                 if allow.match(link) and link not in visited:
                     # articles first, so we spend the page budget on content
@@ -184,6 +213,8 @@ def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
             time.sleep(delay)
 
     print(f"[{site}] done: {saved} new articles -> {out_path}")
+    print(f"[{site}] pages visited: {len(visited)}, skipped: {why}"
+          + (f", HTTP codes: {http_codes}" if http_codes else ""))
 
 
 def main():

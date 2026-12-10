@@ -14,6 +14,13 @@ import argparse
 import json
 from pathlib import Path
 
+# Script-based datasets can't be loaded by datasets>=4. Hugging Face keeps an
+# auto-converted Parquet copy on the "refs/convert/parquet" branch; we read
+# those files directly.
+PARQUET_FALLBACK = {
+    "xlsum": "hf://datasets/csebuetnlp/xlsum@refs%2Fconvert%2Fparquet/amharic/*/*.parquet",
+}
+
 SOURCES = {
     # name: (dataset id, config, split, text field(s))
     "wiki": ("wikimedia/wikipedia", "20231101.am", "train", ["text"]),
@@ -28,7 +35,10 @@ def dump(name: str, limit: int | None, out_dir: Path) -> None:
 
     ds_id, config, split, fields = SOURCES[name]
     print(f"[{name}] loading {ds_id} ({config}) ...")
-    ds = load_dataset(ds_id, config) if split is None else load_dataset(ds_id, config, split=split)
+    if name in PARQUET_FALLBACK:
+        ds = load_dataset("parquet", data_files=PARQUET_FALLBACK[name])
+    else:
+        ds = load_dataset(ds_id, config) if split is None else load_dataset(ds_id, config, split=split)
     splits = list(ds.values()) if isinstance(ds, DatasetDict) else [ds]
 
     out_path = out_dir / f"hf_{name}.jsonl"
@@ -55,6 +65,9 @@ def main():
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for name in ([args.only] if args.only else SOURCES):
+        if not args.only and any(args.out_dir.glob(f"hf_{name}.jsonl")):
+            print(f"[{name}] already downloaded, skipping (use --only {name} to redo)")
+            continue
         try:
             dump(name, args.limit, args.out_dir)
         except Exception as e:  # keep going with the other sources

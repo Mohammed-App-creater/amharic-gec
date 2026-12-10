@@ -1,5 +1,6 @@
 # phase 1-2: data + noise
 requests>=2.31
+truststore>=0.9
 beautifulsoup4>=4.12
 lxml>=5.0
 datasets>=2.19
