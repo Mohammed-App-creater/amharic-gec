@@ -3,6 +3,7 @@
 Usage:
     python scripts/scrape_news.py --site bbc --max-pages 3000
     python scripts/scrape_news.py --site voa --max-pages 3000
+    python scripts/scrape_news.py --site fana --max-pages 3000   # also: ena, dw, press
 
 Output: data/raw/<site>.jsonl with one article per line:
     {"source", "url", "title", "text"}
@@ -40,7 +41,45 @@ SITES = {
         "article_pattern": r"^https://amharic\.voanews\.com/a/[^/]+/\d+\.html$",
         "content_selector": "div.wsw, div#article-content, article",
     },
+    # ---- Local / other sites: "auto" mode (article_pattern=None) ----------
+    # We don't hard-code their layouts: any page whose paragraphs contain at
+    # least AUTO_MIN_CHARS of mostly-Amharic text is saved as an article.
+    # Repeated boilerplate is removed later by sentence dedup.
+    "fana": {
+        "start": ["https://www.fanabc.com/"],
+        "allow": r"^https://(www\.)?fanabc\.com/(?!english|afaanoromoo|tigrigna)",
+        "article_pattern": None,
+        "content_selector": "article, div.entry-content, main",
+    },
+    "ena": {
+        "start": ["https://www.ena.et/web/amh/"],
+        "allow": r"^https://www\.ena\.et/web/amh",
+        "article_pattern": None,
+        "content_selector": "article, div.journal-content-article, main",
+    },
+    "dw": {
+        "start": ["https://www.dw.com/am/"],
+        "allow": r"^https://www\.dw\.com/am/",
+        "article_pattern": None,
+        "content_selector": "article, div.rich-text, main",
+    },
+    "press": {
+        "start": ["https://press.et/"],
+        "allow": r"^https://(www\.)?press\.et/(?!herald)",
+        "article_pattern": None,
+        "content_selector": "article, div.entry-content, main",
+    },
 }
+
+AUTO_MIN_CHARS = 400        # min Amharic paragraph text for an "auto" article
+AUTO_MIN_ETHIOPIC = 0.7     # min share of Ethiopic letters in that text
+
+
+def _ethiopic_share(text: str) -> float:
+    letters = [c for c in text if not c.isspace()]
+    if not letters:
+        return 0.0
+    return sum(0x1200 <= ord(c) <= 0x139F for c in letters) / len(letters)
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (academic NLP project; Amharic GEC corpus)"}
 
@@ -72,7 +111,7 @@ def crawl(site: str, max_pages: int, delay: float, out_dir: Path) -> None:
     out_path = out_dir / f"{site}.jsonl"
     seen_articles = load_seen(out_path)
     allow = re.compile(cfg["allow"])
-    is_article = re.compile(cfg["article_pattern"])
+    is_article = re.compile(cfg["article_pattern"]) if cfg["article_pattern"] else None
 
     socket.setdefaulttimeout(30)  # robots.txt fetch has no timeout of its own
     print(f"[{site}] starting from {cfg['start'][0]} (progress every 10 pages, Ctrl+C to stop)", flush=True)
@@ -119,9 +158,14 @@ def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
                 print(f"[skip] {url}: {e}")
                 continue
 
+            if "charset" not in r.headers.get("content-type", "").lower():
+                r.encoding = "utf-8"  # Amharic sites are UTF-8; default latin-1 garbles Fidel
             html = r.text
-            if is_article.match(url) and url not in seen_articles:
+            if url not in seen_articles and (is_article is None or is_article.match(url)):
                 title, text = extract(html, cfg["content_selector"])
+                if is_article is None and (len(text) < AUTO_MIN_CHARS
+                                           or _ethiopic_share(text) < AUTO_MIN_ETHIOPIC):
+                    text = ""
                 if text:
                     out.write(json.dumps({"source": site, "url": url,
                                           "title": title, "text": text},
@@ -135,7 +179,8 @@ def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
                 link = link.split("?")[0].rstrip("/") if not link.endswith(".html") else link.split("?")[0]
                 if allow.match(link) and link not in visited:
                     # articles first, so we spend the page budget on content
-                    (queue.appendleft if is_article.match(link) else queue.append)(link)
+                    first = is_article is not None and is_article.match(link)
+                    (queue.appendleft if first else queue.append)(link)
             time.sleep(delay)
 
     print(f"[{site}] done: {saved} new articles -> {out_path}")

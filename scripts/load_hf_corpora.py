@@ -18,6 +18,7 @@ SOURCES = {
     # name: (dataset id, config, split, text field(s))
     "wiki": ("wikimedia/wikipedia", "20231101.am", "train", ["text"]),
     "masakhanews": ("masakhane/masakhanews", "amh", None, ["headline", "text"]),
+    "xlsum": ("csebuetnlp/xlsum", "amharic", None, ["title", "summary", "text"]),  # BBC Amharic
     # add more here, e.g. an Amharic news corpus you find on the Hub
 }
 

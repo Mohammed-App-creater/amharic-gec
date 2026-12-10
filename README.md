@@ -29,7 +29,8 @@ python -m pytest -q                                   # should print 12 passed
 # 1. collect raw text (each command is resumable; Ctrl+C is safe)
 python scripts/scrape_news.py --site bbc --max-pages 3000
 python scripts/scrape_news.py --site voa --max-pages 3000
-python scripts/load_hf_corpora.py
+python scripts/scrape_news.py --site fana --max-pages 3000    # local sites: fana, ena, dw, press
+python scripts/load_hf_corpora.py                              # Wikipedia, MasakhaNEWS, XL-Sum
 
 # 2. clean -> data/clean/corpus.txt (+ stats.json, raw_vs_clean.md for the demo)
 python scripts/build_corpus.py
@@ -37,6 +38,10 @@ python scripts/build_corpus.py
 # 3. make noisy/clean pairs -> data/pairs/{train,val,test}.jsonl
 python scripts/make_pairs.py --copies 2 --seed 42
 ```
+
+Each site can run in its own terminal at the same time. BBC and VOA use
+fixed article-URL patterns; the local sites use **auto mode**, which saves
+any page with at least 400 characters of mostly-Amharic paragraph text.
 
 If a scraper saves 0 articles, the site layout changed: open an article,
 inspect it in the browser, and update `article_pattern` / `content_selector`
@@ -50,8 +55,8 @@ src/amgec/
   normalize.py    cleaning, sentence splitting, filtering, dedup
   noise.py        synthetic error generator (10 error types)
 scripts/
-  scrape_news.py      BBC Amharic + VOA Amharic crawler
-  load_hf_corpora.py  Amharic Wikipedia + MasakhaNEWS from Hugging Face
+  scrape_news.py      crawler: BBC, VOA, Fana, ENA, DW Amharic, Press (Addis Zemen)
+  load_hf_corpora.py  Amharic Wikipedia, MasakhaNEWS, XL-Sum from Hugging Face
   build_corpus.py     raw -> clean sentence corpus
   make_pairs.py       clean corpus -> train/val/test pairs
 tests/            unit tests + sample raw data
