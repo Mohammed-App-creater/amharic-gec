@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import socket
 import time
 from collections import deque
 from pathlib import Path
@@ -73,6 +74,8 @@ def crawl(site: str, max_pages: int, delay: float, out_dir: Path) -> None:
     allow = re.compile(cfg["allow"])
     is_article = re.compile(cfg["article_pattern"])
 
+    socket.setdefaulttimeout(30)  # robots.txt fetch has no timeout of its own
+    print(f"[{site}] starting from {cfg['start'][0]} (progress every 10 pages, Ctrl+C to stop)", flush=True)
     robots = RobotFileParser()
     root = "{0.scheme}://{0.netloc}".format(urlparse(cfg["start"][0]))
     robots.set_url(root + "/robots.txt")
@@ -85,14 +88,27 @@ def crawl(site: str, max_pages: int, delay: float, out_dir: Path) -> None:
     session.headers.update(HEADERS)
     queue = deque(cfg["start"])
     visited: set[str] = set()
-    saved = 0
 
+    try:
+        _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
+                    allow, is_article, max_pages, delay, out_path)
+    except KeyboardInterrupt:
+        print(f"\n[{site}] stopped by user. Everything saved so far is kept; "
+              "run the same command again to continue.")
+
+
+def _crawl_loop(site, cfg, queue, visited, seen_articles, session, robots,
+                allow, is_article, max_pages, delay, out_path):
+    saved = 0
     with out_path.open("a", encoding="utf-8") as out:
         while queue and len(visited) < max_pages:
             url = queue.popleft()
             if url in visited:
                 continue
             visited.add(url)
+            if len(visited) % 10 == 0:
+                print(f"[{site}] visited {len(visited)} pages, saved {saved} new articles "
+                      f"(total in file: {len(seen_articles)})", flush=True)
             if robots and not robots.can_fetch(HEADERS["User-Agent"], url):
                 continue
             try:
@@ -113,8 +129,6 @@ def crawl(site: str, max_pages: int, delay: float, out_dir: Path) -> None:
                     out.flush()
                     seen_articles.add(url)
                     saved += 1
-                    if saved % 50 == 0:
-                        print(f"[{site}] saved {saved} articles, visited {len(visited)}")
 
             for a in BeautifulSoup(html, "lxml").find_all("a", href=True):
                 link, _ = urldefrag(urljoin(url, a["href"]))
