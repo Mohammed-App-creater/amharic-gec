@@ -10,8 +10,8 @@ undo the damage.
 |---|---|---|
 | 1 | Scraping + HF corpora + cleaning | ✅ done: 455k clean sentences |
 | 2 | Noise generator + pair building | ✅ code done and tested |
-| 2 | BPE tokenizer + comparison with mT5 | ✅ code done (`notebooks/02_…`) |
-| 3 | SymSpell baseline, mT5 fine-tuning | ⏳ |
+| 2 | BPE tokenizer + comparison with mT5 | ✅ done: BPE 1.61 vs mT5 3.38 tokens/word |
+| 3 | mT5 fine-tuning on Kaggle (`notebooks/03_…`) | ✅ code done and tested, run on Kaggle |
 | 4 | Evaluation (GLEU, F0.5, CER, chrF++) + error analysis | ⏳ |
 | 5 | FastAPI + Gradio on HF Spaces | ⏳ |
 
@@ -57,15 +57,19 @@ src/amgec/
   fidel.py        Fidel tables: rows/orders, homophones, keyboard neighbours
   normalize.py    cleaning, sentence splitting, filtering, dedup
   noise.py        synthetic error generator (10 error types)
+  metrics.py      exact match, CER/WER, error reduction, chrF++, word P/R/F0.5
+  model.py        Corrector: load the trained model and correct text
 scripts/
   scrape_news.py      crawler: BBC, VOA, Fana, ENA, DW Amharic
   load_hf_corpora.py  Amharic Wikipedia, MasakhaNEWS, XL-Sum from Hugging Face
   build_corpus.py     raw -> clean sentence corpus
   make_pairs.py       clean corpus -> train/val/test pairs
   train_tokenizer.py  Amharic BPE tokenizer + comparison with mT5
+  train_mt5.py        fine-tune mT5 (noisy -> clean), checkpoints, quick test
 notebooks/
   01_data_collection_and_cleaning.ipynb
   02_noise_pairs_and_tokenizer.ipynb
+  03_train_mt5_kaggle.ipynb    run on Kaggle (GPU T4 x2)
 tests/            unit tests + sample raw data
 data/             raw/ clean/ pairs/ (not committed to git)
 ```

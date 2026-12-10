@@ -13,7 +13,9 @@ sentencepiece
 protobuf
 matplotlib
 pandas
-# phase 3+ (training, eval, app) — install on Kaggle/Colab
+# phase 3: training/eval (Kaggle already has torch, transformers, datasets)
+sacrebleu
+# phase 5+ (app)
 # accelerate
 # evaluate
 # sacrebleu
