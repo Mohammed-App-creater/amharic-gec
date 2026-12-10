@@ -3,7 +3,7 @@
 Usage:
     python scripts/scrape_news.py --site bbc --max-pages 3000
     python scripts/scrape_news.py --site voa --max-pages 3000
-    python scripts/scrape_news.py --site fana --max-pages 3000   # also: ena, dw, press
+    python scripts/scrape_news.py --site fana --max-pages 3000   # also: ena, dw
 
 Output: data/raw/<site>.jsonl with one article per line:
     {"source", "url", "title", "text"}
@@ -51,10 +51,10 @@ SITES = {
     # We don't hard-code their layouts: any page whose paragraphs contain at
     # least AUTO_MIN_CHARS of mostly-Amharic text is saved as an article.
     # Repeated boilerplate is removed later by sentence dedup.
-    "fana": {
-        "start": ["https://www.fanabc.com/"],
-        "allow": r"^https://(www\.)?fanabc\.com/(?!english|afaanoromoo|tigrigna)",
-        "article_pattern": None,
+    "fana": {  # fanabc.com now redirects to fanamc.com (Fana Media Corporation)
+        "start": ["https://www.fanamc.com/"],
+        "allow": r"^https://www\.fanamc\.com/(?!english|afaanoromoo|tigrigna|afar|arabic|somali)",
+        "article_pattern": r"^https://www\.fanamc\.com/archives/\d+$",
         "content_selector": "article, div.entry-content, main",
     },
     "ena": {
@@ -69,12 +69,8 @@ SITES = {
         "article_pattern": None,
         "content_selector": "article, div.rich-text, main",
     },
-    "press": {
-        "start": ["https://press.et/"],
-        "allow": r"^https://(www\.)?press\.et/(?!herald)",
-        "article_pattern": None,
-        "content_selector": "article, div.entry-content, main",
-    },
+    # press.et (Addis Zemen) is a JavaScript (Blazor) app: the HTML has no
+    # articles until a browser runs it, so it can't be scraped this way.
 }
 
 AUTO_MIN_CHARS = 400        # min Amharic paragraph text for an "auto" article
