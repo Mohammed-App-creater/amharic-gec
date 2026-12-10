@@ -13,6 +13,13 @@ The split is done on CLEAN sentences before noising, so no test sentence
 """
 from __future__ import annotations
 
+import sys
+for _s in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252, which can't print Fidel
+    try:
+        _s.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
 import argparse
 import json
 import random

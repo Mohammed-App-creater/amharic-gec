@@ -11,6 +11,13 @@ Outputs:
 """
 from __future__ import annotations
 
+import sys
+for _s in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252, which can't print Fidel
+    try:
+        _s.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
 import argparse
 import json
 import random
@@ -106,14 +113,15 @@ def main():
                                       "splits": {w: enc(w) for w in DEMO_WORDS}}
         print(f"{name:22s} {f:12.2f} {u:10.4f}")
 
+    (args.out_dir / "comparison.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
     print("\nSplits of morphologically complex words:")
     for w in DEMO_WORDS:
         print(f"  {w}")
         for name, (enc, _) in tokenizers.items():
             print(f"    {name:22s} {' | '.join(enc(w))}")
 
-    (args.out_dir / "comparison.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nSaved {args.out_dir / 'amharic-bpe' / 'tokenizer.json'} and comparison.json")
 
 
