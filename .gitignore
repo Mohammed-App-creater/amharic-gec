@@ -7,3 +7,6 @@ data/clean/*
 data/pairs/*
 !data/**/.gitkeep
 wandb/
+.ipynb_checkpoints/
+tokenizers/
+models/
