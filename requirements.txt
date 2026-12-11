@@ -13,9 +13,14 @@ sentencepiece
 protobuf
 matplotlib
 pandas
-# phase 3: training/eval (Kaggle already has torch, transformers, datasets)
+# phase 3-4: training/eval (Kaggle already has torch, transformers, datasets)
 sacrebleu
-# phase 5+ (app)
+symspellpy
+# phase 5: web app (+ torch: pip install torch --index-url https://download.pytorch.org/whl/cpu)
+fastapi
+uvicorn
+gradio>=4.40
+httpx
 # accelerate
 # evaluate
 # sacrebleu

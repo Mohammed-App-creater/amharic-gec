@@ -1,0 +1,6 @@
+transformers>=4.44
+sentencepiece
+protobuf
+fastapi
+uvicorn
+gradio>=4.40

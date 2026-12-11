@@ -11,9 +11,9 @@ undo the damage.
 | 1 | Scraping + HF corpora + cleaning | ✅ done: 455k clean sentences |
 | 2 | Noise generator + pair building | ✅ code done and tested |
 | 2 | BPE tokenizer + comparison with mT5 | ✅ done: BPE 1.61 vs mT5 3.38 tokens/word |
-| 3 | mT5 fine-tuning on Kaggle (`notebooks/03_…`) | ✅ code done and tested, run on Kaggle |
-| 4 | Evaluation (GLEU, F0.5, CER, chrF++) + error analysis | ⏳ |
-| 5 | FastAPI + Gradio on HF Spaces | ⏳ |
+| 3 | mT5 fine-tuning on Kaggle (`notebooks/03_…`) | ✅ done: 15k steps, 38% error reduction, F0.5 0.83 |
+| 4 | Evaluation vs SymSpell baseline + error analysis (`notebooks/04_…`) | ✅ code done, run on Kaggle |
+| 5 | FastAPI + Gradio app, deploy to HF Spaces (`app/`, `deploy/`) | ✅ code done, deploy from notebook 04 |
 
 ## Setup
 
@@ -50,6 +50,17 @@ If a scraper saves 0 articles, the site layout changed: open an article,
 inspect it in the browser, and update `article_pattern` / `content_selector`
 in `SITES` inside `scripts/scrape_news.py`.
 
+## Run the web app locally
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+MODEL_ID=<hf-user>/amharic-gec-mt5-small uvicorn app.api:app --port 7860
+# UI:  http://localhost:7860      API docs: http://localhost:7860/docs
+curl -X POST localhost:7860/api/correct -H 'content-type: application/json' \
+     -d '{"text": "ሀኪሞች ስለ በሽታው ምክር ሰጡ::"}'
+```
+
 ## Project layout
 
 ```
@@ -59,6 +70,11 @@ src/amgec/
   noise.py        synthetic error generator (10 error types)
   metrics.py      exact match, CER/WER, error reduction, chrF++, word P/R/F0.5
   model.py        Corrector: load the trained model and correct text
+  baseline.py     SymSpell dictionary baseline
+  diff.py         word-level edits + labels for highlighting/error analysis
+app/
+  api.py          FastAPI (/api/correct) + Gradio UI on one server
+deploy/space/     Hugging Face Space (Docker) files
 scripts/
   scrape_news.py      crawler: BBC, VOA, Fana, ENA, DW Amharic
   load_hf_corpora.py  Amharic Wikipedia, MasakhaNEWS, XL-Sum from Hugging Face
@@ -66,10 +82,13 @@ scripts/
   make_pairs.py       clean corpus -> train/val/test pairs
   train_tokenizer.py  Amharic BPE tokenizer + comparison with mT5
   train_mt5.py        fine-tune mT5 (noisy -> clean), checkpoints, quick test
+  evaluate.py         full evaluation: mT5 vs SymSpell, by error type, error analysis
+  deploy_hf.py        upload model to HF Hub + deploy the Space
 notebooks/
   01_data_collection_and_cleaning.ipynb
   02_noise_pairs_and_tokenizer.ipynb
   03_train_mt5_kaggle.ipynb    run on Kaggle (GPU T4 x2)
+  04_evaluate_and_deploy_kaggle.ipynb
 tests/            unit tests + sample raw data
 data/             raw/ clean/ pairs/ (not committed to git)
 ```

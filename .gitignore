@@ -10,3 +10,4 @@ wandb/
 .ipynb_checkpoints/
 tokenizers/
 models/
+!data/real_test.tsv
