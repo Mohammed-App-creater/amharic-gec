@@ -75,7 +75,9 @@ def main():
         metrics = ""
         if args.metrics and args.metrics.exists():
             m = json.loads(args.metrics.read_text())
-            m = m.get("overall") or m.get("synthetic", {}).get("mT5-small (ours)", {}).get("overall", {})
+            syn = m.get("synthetic", {})
+            main_key = next((k for k in syn if k.startswith("mT5")), None)
+            m = m.get("overall") or (syn[main_key].get("overall", syn[main_key]) if main_key else {})
             metrics = "\n".join(f"- **{k}**: {v}" for k, v in m.items())
         api.create_repo(model_repo, private=args.private, exist_ok=True)
         (args.model_dir / "README.md").write_text(

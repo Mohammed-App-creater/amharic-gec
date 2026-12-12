@@ -186,6 +186,9 @@ def main():
     ap.add_argument("--limit", type=int, help="evaluate only N test sentences")
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--beams", type=int, default=4)
+    ap.add_argument("--model-name", default="mT5-small (ours)")
+    ap.add_argument("--extra-model", action="append", default=[],
+                    help="another model to compare, NAME=PATH (repeatable)")
     ap.add_argument("--skip-model", action="store_true")
     ap.add_argument("--skip-baseline", action="store_true")
     args = ap.parse_args()
@@ -209,17 +212,22 @@ def main():
         systems["SymSpell baseline"] = base.correct_sentences
     if not args.skip_model:
         from amgec.model import Corrector
-        corr = Corrector(args.model_dir)
-        systems["mT5-small (ours)"] = lambda xs: corr.correct_sentences(
-            xs, batch_size=args.batch_size, num_beams=args.beams)
+        def _mk(path):
+            c = Corrector(path)
+            return lambda xs: c.correct_sentences(xs, batch_size=args.batch_size, num_beams=args.beams)
+        systems[args.model_name] = _mk(args.model_dir)
+        for spec in args.extra_model:
+            nm, path = spec.split("=", 1)
+            systems[nm] = _mk(path)
     systems["no correction (copy input)"] = lambda xs: list(xs)
 
     results, real_results, analysis = {}, {}, None
     for name, fn in systems.items():
         slug = {"SymSpell baseline": "symspell", "mT5-small (ours)": "mt5",
-                "no correction (copy input)": "copy"}.get(name, name.split()[0].lower())
+                "no correction (copy input)": "copy"}.get(
+                    name, "".join(ch if ch.isalnum() else "_" for ch in name.lower()).strip("_"))
         preds, results[name] = run_system(slug, fn, rows, args.out_dir)
-        if name.startswith("mT5"):
+        if name == args.model_name:
             analysis = error_analysis(rows, preds, args.out_dir)
         if real:
             _, real_results[name] = run_system(slug + "_real", fn, real, args.out_dir)

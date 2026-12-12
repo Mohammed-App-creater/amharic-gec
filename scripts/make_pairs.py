@@ -53,7 +53,11 @@ def main():
     ap.add_argument("--copies", type=int, default=2, help="noisy versions per train sentence")
     ap.add_argument("--error-rate", type=float, default=0.12)
     ap.add_argument("--clean-prob", type=float, default=0.15)
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--seed", type=int, default=42, help="fixes the train/val/test split")
+    ap.add_argument("--noise-seed", type=int, default=None,
+                    help="different seed for TRAIN noise only (val/test stay identical)")
+    ap.add_argument("--weights", default=None,
+                    help="override error-type weights, e.g. 'keyboard=0.16,delete=0.12'")
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -64,10 +68,17 @@ def main():
                         sents[args.test + args.val:])
 
     cfg = NoiseConfig(error_rate=args.error_rate, clean_prob=args.clean_prob)
+    train_cfg = NoiseConfig(error_rate=args.error_rate, clean_prob=args.clean_prob)
+    if args.weights:  # only the TRAIN noise mix changes; val/test stay comparable across runs
+        for kv in args.weights.split(","):
+            k, v = kv.split("=")
+            train_cfg.weights[k.strip()] = float(v)
+        print("train noise weights:", train_cfg.weights)
     summary = {}
     for i, (name, part, copies) in enumerate(
             [("train", train, args.copies), ("val", val, 1), ("test", test, 1)]):
-        gen = NoiseGenerator(cfg, seed=args.seed + i)
+        seed = args.noise_seed if (name == "train" and args.noise_seed is not None) else args.seed + i
+        gen = NoiseGenerator(train_cfg if name == "train" else cfg, seed=seed)
         n, counts = write_split(name, part, copies, gen, args.out_dir)
         summary[name] = {"pairs": n, "clean_sentences": len(part), "ops": counts}
         print(f"{name}: {n} pairs")
