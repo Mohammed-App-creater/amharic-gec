@@ -30,7 +30,9 @@ from pydantic import BaseModel, Field  # noqa: E402
 
 from amgec.diff import highlight_spans, word_edits  # noqa: E402
 
-MODEL_ID = os.environ.get("MODEL_ID", str(ROOT / "models/amharic-gec-mt5/final"))
+_LOCAL = ROOT / "models/amharic-gec-mt5/final"
+MODEL_ID = os.environ.get("MODEL_ID") or (str(_LOCAL) if _LOCAL.exists()
+                                          else "mahammedismail160/amharic-gec-mt5-small")
 NUM_BEAMS = int(os.environ.get("NUM_BEAMS", "4"))
 MAX_CHARS = 2000
 

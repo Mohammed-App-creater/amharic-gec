@@ -24,7 +24,6 @@ language: am
 license: mit
 base_model: google/mt5-small
 tags: [grammatical-error-correction, spelling-correction, amharic, mt5]
-pipeline_tag: text2text-generation
 ---
 
 # Amharic grammar & spelling correction (mT5-small)
@@ -87,8 +86,14 @@ def main():
                           commit_message="Upload fine-tuned Amharic GEC model")
 
     if not args.skip_space:
-        api.create_repo(space_repo, repo_type="space", space_sdk="docker", exist_ok=True,
-                        private=args.private)
+        try:
+            api.create_repo(space_repo, repo_type="space", space_sdk="docker", exist_ok=True,
+                            private=args.private)
+        except Exception as e:  # HF now needs PRO for Docker/Gradio Spaces on free CPU
+            print(f"Space not created: {str(e).splitlines()[0][:200]}")
+            print("Model is on the Hub. Run the app locally instead:\n"
+                  f"  MODEL_ID={model_repo} uvicorn app.api:app --port 7860")
+            return
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             for f in (ROOT / "deploy/space").iterdir():
