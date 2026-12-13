@@ -88,7 +88,9 @@ class NoiseGenerator:
             attempts += 1
             op = self.rng.choices(names, probs)[0]
             new = self._ops[op](words)
-            if new is not None and new != words:
+            if new is not None:
+                new = [w for w in new if w]  # a delete can empty a 1-letter word
+            if new and new != words:
                 words = new
                 applied.append(op)
         noisy = " ".join(words)
@@ -185,7 +187,7 @@ class NoiseGenerator:
 
     def _merge(self, words):
         idx = [i for i in range(len(words) - 1)
-               if words[i][-1] not in "።፣፤?!"]
+               if words[i] and words[i + 1] and words[i][-1] not in "።፣፤?!"]
         if not idx:
             return None
         i = self.rng.choice(idx)

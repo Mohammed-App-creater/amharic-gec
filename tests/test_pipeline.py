@@ -84,3 +84,17 @@ def test_single_op_only():
     noisy, ops = gen("ሐኪሞች ሰጡ።")
     assert ops == ["homophone"]
     assert fidel.collapse_homophones(noisy) == fidel.collapse_homophones("ሐኪሞች ሰጡ።")
+
+
+def test_noise_never_crashes_or_leaves_empty_words():
+    from amgec.noise import NoiseConfig, NoiseGenerator
+    cfg = NoiseConfig(error_rate=0.6, clean_prob=0.0)
+    for k in cfg.weights:
+        cfg.weights[k] = 1.0
+    gen = NoiseGenerator(cfg, seed=0)
+    sents = ["ሀ በ ሰ ለ መ።", "እኔ ና አንተ ወደ ቤት ሄድን።", "ው ስ ጥ ።"]
+    for _ in range(3000):
+        for s in sents:
+            noisy, _ = gen(s)
+            assert "  " not in noisy and noisy.strip() == noisy
+    assert gen._merge(["", "ሀ"]) is None
