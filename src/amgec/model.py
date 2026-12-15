@@ -12,7 +12,7 @@ _SENT_END = re.compile(r"(?<=[።?!])\s+")
 
 
 class Corrector:
-    def __init__(self, model_dir: str, device: str | None = None, max_length: int = 128):
+    def __init__(self, model_dir: str, device: str | None = None, max_length: int = 256):
         import torch
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 

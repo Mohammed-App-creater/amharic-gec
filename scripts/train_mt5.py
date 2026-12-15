@@ -50,6 +50,8 @@ def main():
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--max-length", type=int, default=128)
     ap.add_argument("--max-train", type=int, default=None, help="use only N training pairs")
+    ap.add_argument("--max-hours", type=float, default=None,
+                    help="stop training cleanly after this many hours (Kaggle sessions die at 12 h)")
     ap.add_argument("--eval-samples", type=int, default=500)
     ap.add_argument("--eval-every", type=int, default=1000)
     ap.add_argument("--test-samples", type=int, default=500, help="for the quick final test")
@@ -83,6 +85,14 @@ def main():
         encode, batched=True, remove_columns=cols, desc="tokenizing train")
     val_ds = Dataset.from_list([{c: r[c] for c in cols} for r in val_rows]).map(
         encode, batched=True, remove_columns=cols, desc="tokenizing val")
+    # A pair cut off at max_length teaches the model to stop mid-sentence: drop those instead.
+    n0 = len(train_ds)
+    train_ds = train_ds.filter(
+        lambda b: [len(a) < args.max_length and len(t) < args.max_length
+                   for a, t in zip(b["input_ids"], b["labels"])],
+        batched=True, desc="dropping over-long pairs")
+    print(f"dropped {n0 - len(train_ds):,} training pairs longer than {args.max_length} tokens "
+          f"({100 * (n0 - len(train_ds)) / max(1, n0):.2f}%)")
 
     # mT5 is unstable in fp16 (NaN loss) -> fp32, or bf16 on GPUs that support it (A100/H100/L4)
     use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
@@ -124,6 +134,20 @@ def main():
         trainer_kw["processing_class"] = tok
     else:
         trainer_kw["tokenizer"] = tok
+    if args.max_hours:
+        import time
+        from transformers import TrainerCallback
+
+        class TimeBudget(TrainerCallback):
+            def on_train_begin(self, *a, **k):
+                self.t0 = time.time()
+
+            def on_step_end(self, a, state, control, **k):
+                if time.time() - self.t0 > args.max_hours * 3600:
+                    print(f"\ntime budget of {args.max_hours} h reached at step {state.global_step}: stopping")
+                    control.should_training_stop = True
+
+        trainer_kw["callbacks"] = [TimeBudget()]
     trainer = Seq2SeqTrainer(**trainer_kw)
 
     has_ckpt = args.resume and any(args.output_dir.glob("checkpoint-*"))
