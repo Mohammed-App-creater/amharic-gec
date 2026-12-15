@@ -4,6 +4,9 @@ Noisy Amharic in → corrected Amharic out. We build clean text from news and
 Wikipedia, corrupt it with a rule-based noise generator, and fine-tune mT5 to
 undo the damage.
 
+**Full write-up: [docs/REPORT.md](docs/REPORT.md).** Final model (v3): 56.6% of test sentences fully
+corrected, 61% of character errors removed, F0.5 0.85.
+
 ## Status
 
 | Phase | What | Status |
@@ -11,7 +14,7 @@ undo the damage.
 | 1 | Scraping + HF corpora + cleaning | ✅ done: 455k clean sentences |
 | 2 | Noise generator + pair building | ✅ code done and tested |
 | 2 | BPE tokenizer + comparison with mT5 | ✅ done: BPE 1.61 vs mT5 3.38 tokens/word |
-| 3 | mT5 fine-tuning on Kaggle (`notebooks/03_…`) | ✅ done: 15k steps, 38% error reduction, F0.5 0.83 |
+| 3 | mT5 fine-tuning on Kaggle (`notebooks/03_…`) | ✅ done: v1 (15k steps), then v2 and v3 (`notebooks/05_…`, `06_…`) |
 | 4 | Evaluation vs SymSpell baseline + error analysis (`notebooks/04_…`) | ✅ code done, run on Kaggle |
 | 5 | FastAPI + Gradio app, deploy to HF Spaces (`app/`, `deploy/`) | ✅ code done, deploy from notebook 04 |
 
@@ -20,7 +23,7 @@ undo the damage.
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                   # should print 12 passed
+python -m pytest -q                                   # should print 26 passed
 ```
 
 ## Run Phase 1–2
