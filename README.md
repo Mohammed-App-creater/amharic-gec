@@ -4,7 +4,7 @@ Noisy Amharic in → corrected Amharic out. We build clean text from news and
 Wikipedia, corrupt it with a rule-based noise generator, and fine-tune mT5 to
 undo the damage.
 
-**Full write-up: [docs/REPORT.md](docs/REPORT.md).** Final model (v3): 56.6% of test sentences fully
+**Full write-up: [docs/REPORT.md](docs/REPORT.md)** (also as [Word](docs/Amharic_GEC_Report.docx) and [slides](docs/Amharic_GEC_Presentation.pptx)). Final model (v3): 56.6% of test sentences fully
 corrected, 61% of character errors removed, F0.5 0.85.
 
 ## Status
