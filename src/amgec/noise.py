@@ -134,3 +134,110 @@ class NoiseGenerator:
         return out
 
    
+ # ------------------------------------------------------------ error ops
+    def _homophone(self, words):
+        return self._char_sub(words, fidel.homophone_alternatives)
+
+    def _vowel(self, words):
+        return self._char_sub(words, fidel.vowel_alternatives)
+
+    def _keyboard(self, words):
+        return self._char_sub(words, fidel.keyboard_neighbours)
+
+    def _delete(self, words):
+        i = self._pick_word(words, lambda w: len(self._split_punct(w)[0]) >= 3)
+        if i is None:
+            return None
+        core, p = self._split_punct(words[i])
+        j = self.rng.randrange(len(core))
+        out = list(words)
+        out[i] = core[:j] + core[j + 1:] + p
+        return out
+
+    def _duplicate(self, words):
+        i = self._pick_word(words)
+        if i is None:
+            return None
+        core, p = self._split_punct(words[i])
+        j = self.rng.randrange(len(core))
+        out = list(words)
+        out[i] = core[:j + 1] + core[j] + core[j + 1:] + p
+        return out
+
+    def _transpose(self, words):
+        i = self._pick_word(words, lambda w: len(self._split_punct(w)[0]) >= 3)
+        if i is None:
+            return None
+        core, p = self._split_punct(words[i])
+        j = self.rng.randrange(len(core) - 1)
+        if core[j] == core[j + 1]:
+            return None
+        out = list(words)
+        out[i] = core[:j] + core[j + 1] + core[j] + core[j + 2:] + p
+        return out
+
+    def _split(self, words):
+        i = self._pick_word(words, lambda w: len(self._split_punct(w)[0]) >= 4)
+        if i is None:
+            return None
+        core, p = self._split_punct(words[i])
+        j = self.rng.randrange(1, len(core) - 1)
+        out = list(words)
+        out[i:i + 1] = [core[:j], core[j:] + p]
+        return out
+
+    def _merge(self, words):
+        idx = [i for i in range(len(words) - 1)
+               if words[i] and words[i + 1] and words[i][-1] not in "።፣፤?!"]
+        if not idx:
+            return None
+        i = self.rng.choice(idx)
+        out = list(words)
+        out[i:i + 2] = [words[i] + words[i + 1]]
+        return out
+
+    def _punct(self, words):
+        out = list(words)
+        last = out[-1]
+        choice = self.rng.random()
+        if last.endswith(fidel.FULL_STOP) and choice < 0.5:
+            r = self.rng.random()
+            if r < 0.5:
+                out[-1] = last[:-1]                    # drop ።
+            elif r < 0.8:
+                out[-1] = last[:-1] + "::"             # :: instead of ።
+            else:
+                out[-1] = last[:-1] + "."              # Latin full stop
+            return out
+        commas = [i for i, w in enumerate(out) if w.endswith(fidel.COMMA)]
+        if commas:
+            i = self.rng.choice(commas)
+            out[i] = out[i][:-1]                       # drop ፣
+            return out
+        return None
+
+    def _morph(self, words):
+        # (a) drop accusative -ን
+        def has_n(w):
+            c, _ = self._split_punct(w)
+            return len(c) >= 3 and c.endswith("ን")
+        # (b) suffix swap
+        def has_suffix(w):
+            c, _ = self._split_punct(w)
+            return any(len(c) > len(s) + 1 and c.endswith(s) for s, _ in _SUFFIX_SWAPS)
+
+        cands = [("n", i) for i, w in enumerate(words) if has_n(w)]
+        cands += [("s", i) for i, w in enumerate(words) if has_suffix(w)]
+        if not cands:
+            return None
+        kind, i = self.rng.choice(cands)
+        core, p = self._split_punct(words[i])
+        out = list(words)
+        if kind == "n":
+            out[i] = core[:-1] + p
+        else:
+            for suf, alts in _SUFFIX_SWAPS:
+                if core.endswith(suf) and len(core) > len(suf) + 1:
+                    out[i] = core[: -len(suf)] + self.rng.choice(alts) + p
+                    break
+        return out
