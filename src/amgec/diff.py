@@ -66,27 +66,3 @@ def _opcodes(src: list[str], out: list[str]):
             yield op, i1, i2, j1, j2
 
 
-def word_edits(source: str, corrected: str) -> list[Edit]:
-    src, out = source.split(), corrected.split()
-    edits = []
-    for op, i1, i2, j1, j2 in _opcodes(src, out):
-        if op == "equal":
-            continue
-        before, after = " ".join(src[i1:i2]), " ".join(out[j1:j2])
-        edits.append(Edit(op, before, after, _classify(before, after)))
-    return edits
-
-
-def highlight_spans(source: str, corrected: str) -> list[tuple[str, str | None]]:
-    """(text, label) pairs for gr.HighlightedText: corrected text with edits labelled."""
-    src, out = source.split(), corrected.split()
-    spans: list[tuple[str, str | None]] = []
-    for op, i1, i2, j1, j2 in _opcodes(src, out):
-        if op == "equal":
-            spans.append((" ".join(out[j1:j2]) + " ", None))
-        elif op == "delete":
-            spans.append(("⌫" + " ".join(src[i1:i2]) + " ", "removed word"))
-        else:
-            before = " ".join(src[i1:i2])
-            spans.append((" ".join(out[j1:j2]) + " ", _classify(before, " ".join(out[j1:j2]))))
-    return spans
