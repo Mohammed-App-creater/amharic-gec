@@ -29,3 +29,5 @@ def test_wrong_change_is_penalised():
 
 def test_cer():
     assert cer(["abc"], ["abd"]) == 1 / 3
+
+
