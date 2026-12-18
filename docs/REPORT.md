@@ -2,7 +2,7 @@
 
 **NLP Group 09 · Project report · December 2026**
 
-Code: this repository · Model: [mahammedismail160/amharic-gec-mt5-small](https://huggingface.co/mahammedismail160/amharic-gec-mt5-small)
+Code: [github.com/Mohammed-App-creater/amharic-gec](https://github.com/Mohammed-App-creater/amharic-gec) · Model: [mahammedismail160/amharic-gec-mt5-small](https://huggingface.co/mahammedismail160/amharic-gec-mt5-small)
 
 ## 1. Summary
 
