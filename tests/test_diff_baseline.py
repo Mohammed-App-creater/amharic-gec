@@ -26,3 +26,4 @@ def test_symspell_fixes_common_errors():
     assert b.correct("ሐኪሞች ስለ በሽተው ምክር ሰጡ።") == "ሐኪሞች ስለ በሽታው ምክር ሰጡ።"   # vowel
     assert b.correct("ዛሬ ምን እንደተፈፀመብኝአውቃለሁ።") == "ዛሬ ምን እንደተፈፀመብኝ አውቃለሁ።"  # merge
     assert b.correct("መካከለኛ አ ውሮፓ በአውሮፓ መካከል ነው።") == "መካከለኛ አውሮፓ በአውሮፓ መካከል ነው።"  # split
+
